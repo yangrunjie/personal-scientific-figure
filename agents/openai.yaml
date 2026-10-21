@@ -1,0 +1,4 @@
+interface:
+  display_name: "个人科研绘图"
+  short_description: "按个人统一尺寸、宋体与Times字体和9pt规范制作科研数据图并检查"
+  default_prompt: "使用 $personal-scientific-figure，根据我的数据和论证目标制作符合个人统一规范的科研图，并检查最终尺寸、字体、刻度、图例和数据完整性。"
