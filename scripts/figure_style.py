@@ -63,7 +63,7 @@ def configure_style(line_width=.5):
 
 
 def create_figure(count=1, columns=1, width_mm=None, ratio="4:3", line_width=.5, margins_mm=None):
-    """按完整单元格尺寸建立零额外间距布局，不根据内容自动裁边。"""
+    """按固定完整画布建立紧凑布局，保留坐标文字所需边距。"""
     import matplotlib.pyplot as plt
     if not isinstance(count, int) or count<1 or columns not in (1, 2, 3) or columns>count:
         raise FigureStyleError("count须为正整数，columns须为不超过count的1、2或3。")
@@ -95,7 +95,8 @@ def create_figure(count=1, columns=1, width_mm=None, ratio="4:3", line_width=.5,
         cells.append(cell)
     fig._personal_layout = {"size_mm": [total_w, total_h], "panel_size_mm": [width_mm, height_mm],
                             "columns": columns, "rows": rows, "cells_mm": cells,
-                            "extra_gap_mm": [0, 0], "ratio": ratio,
+                            "margins_mm": [left, right, bottom, top],
+                            "axes_gap_mm": [left+right, bottom+top], "ratio": ratio,
                             "fonts": {name: Path(path).name for name, path in fonts.items()}}
     return fig, axes
 
@@ -116,12 +117,7 @@ def _prepare(fig, axes, categorical_axes):
     for old in getattr(fig, "_personal_labels", []):
         old.remove()
     labels = []
-    for i, ax in enumerate(axes):
-        if len(axes)>1:
-            label = ax.annotate(f"({_letter(i)})", xy=(0, 1), xycoords="axes fraction",
-                                xytext=(0, 2), textcoords="offset points", fontsize=9,
-                                ha="left", va="bottom", annotation_clip=False)
-            labels.append(label)
+    for ax in axes:
         for direction in ("x", "y"):
             axis = getattr(ax, direction+"axis")
             axis.set_minor_formatter(NullFormatter())
@@ -133,6 +129,27 @@ def _prepare(fig, axes, categorical_axes):
             transformed = transform.transform(major)
             middle = transform.inverted().transform((transformed[:-1]+transformed[1:])/2)
             axis.set_minor_locator(FixedLocator(np.asarray(middle)[np.isfinite(middle)]))
+    # 最终坐标文字布局稳定后再读取真实边界，编号不参与轴边距计算。
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    spec = getattr(fig, "_personal_layout", None)
+    for i, ax in enumerate(axes):
+        if len(axes)<=1:
+            break
+        if ax.yaxis.label.get_text().strip():
+            left = ax.yaxis.label.get_window_extent(renderer).x0
+        else:
+            tick_boxes = [text.get_window_extent(renderer) for text in ax.get_yticklabels()
+                          if text.get_visible() and text.get_text().strip()]
+            left = min((box.x0 for box in tick_boxes), default=ax.bbox.x0)
+        x = fig.transFigure.inverted().transform((left, 0))[0]
+        if spec:
+            top = (spec["cells_mm"][i][3]-.4)/spec["size_mm"][1]
+        else:
+            top = min(.99, (ax.get_tightbbox(renderer).y1+fig.dpi*9/72)/fig.bbox.height)
+        label = fig.text(x, top, f"({_letter(i)})", fontsize=9, fontfamily="Times New Roman",
+                         ha="left", va="top")
+        labels.append(label)
     fig._personal_labels = labels
 
 
@@ -222,7 +239,7 @@ def audit_layout(fig, axes):
             "pdf_font_and_geometry_audit": "尚须对导出PDF运行audit_pdf.py"}
 
 
-def finish_and_export(fig, axes, prefix, formats=("pdf", "svg", "png"), source_files=(), raster_dpi=600, categorical_axes=()):
+def finish_and_export(fig, axes, prefix, formats=("pdf", "svg", "png", "tiff"), source_files=(), raster_dpi=600, categorical_axes=()):
     """保留精确画布，导出前检查，另存灰度预览和数据签名。"""
     from PIL import Image, ImageOps
     prefix = Path(prefix)

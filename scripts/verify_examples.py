@@ -11,6 +11,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FixedLocator, FormatStrFormatter
 import numpy as np
+from PIL import Image
 
 from figure_style import FigureStyleError, audit_layout, create_figure, finish_and_export
 
@@ -49,15 +50,27 @@ def verify(output):
             axes[1].set_ylim(0, 1)
             axes[1].set_xlabel("Group");axes[1].set_ylabel("y")
             categories = ((axes[1], "x"),)
-        report = finish_and_export(fig, axes, output/name, source_files=[source], categorical_axes=categories,
-                                   formats=("pdf", "svg", "png", "tiff") if name=="single_bilingual" else ("pdf", "png"))
+        # 双语单图检查默认导出包含TIFF，其余用例只保留回归所需的PDF和PNG。
+        export_options = {} if name=="single_bilingual" else {"formats": ("pdf", "png")}
+        report = finish_and_export(fig, axes, output/name, source_files=[source],
+                                   categorical_axes=categories, **export_options)
         assert report["status"]=="PASS"
         assert len(fig._personal_labels)==(count if count>1 else 0)
         assert np.allclose(fig.get_size_inches()*25.4, fig._personal_layout["size_mm"])
-        cells = fig._personal_layout["cells_mm"]
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        # 编号按实际纵轴标签左缘对齐，必要文字间距在固定画布内保留。
+        for ax, panel_label in zip(axes, fig._personal_labels):
+            assert abs(panel_label.get_window_extent(renderer).x0-
+                       ax.yaxis.label.get_window_extent(renderer).x0)<.5
         for i in range(count-1):
             if i//columns==(i+1)//columns:
-                assert abs(cells[i][2]-cells[i+1][0])<1e-8
+                assert axes[i].get_position().x1<axes[i+1].get_position().x0
+        if name=="single_bilingual":
+            with Image.open(output/(name+".tiff")) as image:
+                assert all(abs(float(value)-600)<.01 for value in image.info["dpi"])
+            with Image.open(output/(name+".png")) as png, Image.open(output/(name+".tiff")) as tiff:
+                assert png.size==tiff.size
         for ax in axes:
             for direction in ("x", "y"):
                 axis = getattr(ax, direction+"axis")
@@ -101,7 +114,9 @@ def verify(output):
         plt.close(fig)
     summary = {"synthetic_test_data_only": True, "examples": results,
                "wrong_font_size_rejected": True, "invalid_line_width_rejected": True,
-               "impossible_margins_rejected": True, "input_unchanged": True}
+               "impossible_margins_rejected": True, "input_unchanged": True,
+               "panel_labels_aligned_to_ylabel": True, "necessary_text_spacing_preserved": True,
+               "tiff_600dpi_checked": True}
     (output/"verification.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False))
 
