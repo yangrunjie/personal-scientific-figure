@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 from pathlib import Path
 import warnings
@@ -236,12 +235,11 @@ def audit_layout(fig, axes):
     return {"status": "PASS" if not failures else "FAIL", "failures": list(dict.fromkeys(failures)),
             "layout": spec, "panels": panels, "text_count": len(texts),
             "manual_review_required": ["散点符号、填色/图片遮挡", "图例空白区域压线", "配色和灰度可分性", "数据意义和统计正确性"],
-            "pdf_font_and_geometry_audit": "尚须对导出PDF运行audit_pdf.py"}
+            "pdf_font_and_geometry_audit": "如需核验PDF字体，仅在临时目录内部导出并运行audit_pdf.py"}
 
 
-def finish_and_export(fig, axes, prefix, formats=("pdf", "svg", "png", "tiff"), source_files=(), raster_dpi=600, categorical_axes=()):
-    """保留精确画布，导出前检查，另存灰度预览和数据签名。"""
-    from PIL import Image, ImageOps
+def finish_and_export(fig, axes, prefix, formats=("tiff",), source_files=(), raster_dpi=600, categorical_axes=()):
+    """导出前检查并返回内存中的QA记录，默认仅保存一张600 dpi TIFF。"""
     prefix = Path(prefix)
     prefix.parent.mkdir(parents=True, exist_ok=True)
     if raster_dpi<600:
@@ -252,11 +250,6 @@ def finish_and_export(fig, axes, prefix, formats=("pdf", "svg", "png", "tiff"), 
     report = audit_layout(fig, axes)
     report["inputs"] = [{"name": Path(p).name, "sha256": hashlib.sha256(Path(p).read_bytes()).hexdigest()} for p in source_files]
     report["raster_dpi"] = raster_dpi
-    preview = prefix.with_name(prefix.name+".preview.png")
-    fig.savefig(preview, dpi=200, bbox_inches=None)
-    with Image.open(preview) as original:
-        ImageOps.grayscale(original).save(prefix.with_name(prefix.name+".grayscale.png"))
-    prefix.with_name(prefix.name+".qa.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     if report["status"]!="PASS":
         raise FigureStyleError("；".join(report["failures"]))
     for fmt in formats:

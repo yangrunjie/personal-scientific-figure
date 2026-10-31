@@ -34,20 +34,20 @@ finish_and_export(fig, axes, Path("figures/comparison"), source_files=[data_path
 
 ## 格式与QA
 
-`finish_and_export(fig, axes, prefix, formats=("pdf","svg","png","tiff"), source_files=(), raster_dpi=600, categorical_axes=())`：
+`finish_and_export(fig, axes, prefix, formats=("tiff",), source_files=(), raster_dpi=600, categorical_axes=())`：
 
 1. 根据最终主刻度在每个连续坐标轴的相邻主刻度之间放一个次刻度，对数轴按变换中点处理。分类轴请传入`categorical_axes=[(axes[0],"x")]`。
 2. 按纵轴标签左缘放置多图编号，核对字号、线宽、图例框、标题、画布裁切、文字重叠、数据曲线穿过文字及绘图区对齐。
-3. 先保存QA预览及JSON；可靠问题阻止正式导出，保留预览便于修复。散点符号、热图、图片、色标和图例空白区域仍需视觉检查，不宣称程序覆盖所有遮挡。
-4. 默认导出PDF、SVG、600 dpi TIFF及同尺寸PNG。图用于Markdown时，同步更新文档所引用的PNG预览；可按明确交付范围指定formats。这些导出均保持精确画布。另存灰度QA预览及输入签名。
+3. 先检查并返回内存中的QA记录，包含输入签名；可靠问题阻止正式导出。默认不生成JSON、PNG或灰度旁文件。散点符号、热图、图片、色标和图例空白区域仍需视觉检查，不宣称程序覆盖所有遮挡。
+4. 每张图默认仅导出一个600 dpi TIFF，保持精确画布；组合图仅交付完整组合TIFF，不另交付各子图副本。不附带PNG、PDF、SVG或其他预览，也不为Markdown另存PNG。仅当用户明确另有格式要求时指定formats；本函数不主动删除目录中既有的文件。
 
-导出完后检查PDF：
+检查最终TIFF的实际尺寸与600 dpi元数据。如需内部PDF字体审计，在临时目录导出后检查：
 
 ```powershell
-python <skill目录>/scripts/audit_pdf.py figures/comparison.pdf --size-mm 140 52.5 --json-out figures/comparison.pdf-qa.json
+python <skill目录>/scripts/audit_pdf.py <临时核验目录>/comparison.pdf --size-mm 140 52.5 --json-out <临时核验目录>/comparison.pdf-qa.json
 ```
 
-该审计核对整页物理尺寸、真实文字字号、中文与英文实际字体及页面裁切；缺PyMuPDF返回未验证，不假装通过。数据正确性、统计意义、散点遮挡和图例是否读得懂仍须人工复核。
+该审计核对整页物理尺寸、真实文字字号、中文与英文实际字体及页面裁切；缺PyMuPDF返回未验证，不假装通过。内部PDF、PNG预览、灰度图和审计记录核验后清理，不进入最终交付目录。数据正确性、统计意义、散点遮挡和图例是否读得懂仍须人工复核。
 
 开发或迁移环境时可运行：
 
@@ -55,4 +55,4 @@ python <skill目录>/scripts/audit_pdf.py figures/comparison.pdf --size-mm 140 5
 python <skill目录>/scripts/verify_examples.py --output-dir <临时核验目录>
 ```
 
-测试使用明确标注的构造数据，不作为研究结果。会检查单图无标号、多图编号与纵轴标签左缘对齐、混合字体、固定画布内保留必要文字间距、TIFF的600 dpi元数据、对数轴单次刻度、分类轴无伪次刻度、输入未改变及错误布局被拦截。
+测试使用明确标注的构造数据，不作为研究结果。会检查单图无标号、多图编号与纵轴标签左缘对齐、混合字体、固定画布内保留必要文字间距、仅生成一个TIFF及其600 dpi元数据、对数轴单次刻度、分类轴无伪次刻度、输入未改变及错误布局被拦截。测试反例与verification.json仅放在临时核验目录，核验后清理。

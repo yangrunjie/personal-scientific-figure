@@ -50,10 +50,9 @@ def verify(output):
             axes[1].set_ylim(0, 1)
             axes[1].set_xlabel("Group");axes[1].set_ylabel("y")
             categories = ((axes[1], "x"),)
-        # 双语单图检查默认导出包含TIFF，其余用例只保留回归所需的PDF和PNG。
-        export_options = {} if name=="single_bilingual" else {"formats": ("pdf", "png")}
+        # 所有用例验证默认仅生成一张TIFF，不附带预览或QA旁文件。
         report = finish_and_export(fig, axes, output/name, source_files=[source],
-                                   categorical_axes=categories, **export_options)
+                                   categorical_axes=categories)
         assert report["status"]=="PASS"
         assert len(fig._personal_labels)==(count if count>1 else 0)
         assert np.allclose(fig.get_size_inches()*25.4, fig._personal_layout["size_mm"])
@@ -66,11 +65,9 @@ def verify(output):
         for i in range(count-1):
             if i//columns==(i+1)//columns:
                 assert axes[i].get_position().x1<axes[i+1].get_position().x0
-        if name=="single_bilingual":
-            with Image.open(output/(name+".tiff")) as image:
-                assert all(abs(float(value)-600)<.01 for value in image.info["dpi"])
-            with Image.open(output/(name+".png")) as png, Image.open(output/(name+".tiff")) as tiff:
-                assert png.size==tiff.size
+        assert sorted(p.name for p in output.glob(name+".*"))==[name+".tiff"]
+        with Image.open(output/(name+".tiff")) as image:
+            assert all(abs(float(value)-600)<.01 for value in image.info["dpi"])
         for ax in axes:
             for direction in ("x", "y"):
                 axis = getattr(ax, direction+"axis")
@@ -116,7 +113,7 @@ def verify(output):
                "wrong_font_size_rejected": True, "invalid_line_width_rejected": True,
                "impossible_margins_rejected": True, "input_unchanged": True,
                "panel_labels_aligned_to_ylabel": True, "necessary_text_spacing_preserved": True,
-               "tiff_600dpi_checked": True}
+               "tiff_600dpi_checked": True, "tiff_only_delivery_checked": True}
     (output/"verification.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False))
 
