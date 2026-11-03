@@ -1,4 +1,4 @@
 interface:
   display_name: "个人科研绘图"
-  short_description: "按个人尺寸、宋体与Times字体及最终严格9pt规范制作科研图和三维曲面图"
-  default_prompt: "使用 $personal-scientific-figure，根据我的数据和论证目标制作符合个人统一规范的科研图，保持最终物理尺寸下全部文字严格9pt、禁止整体缩放，并检查三维视角、色标、刻度、图例和数据完整性。"
+  short_description: "按统一尺寸与严格9pt制作科研图，独立色标并导出PNG、TIFF、SVG"
+  default_prompt: "使用 $personal-scientific-figure，根据我的数据制作最终尺寸下全部文字严格9pt的科研图，各子图色标按自身数据设置，同步保留PNG、600dpi TIFF和SVG，并让Markdown直接引用生成的PNG。"

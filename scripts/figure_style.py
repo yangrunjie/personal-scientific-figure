@@ -238,8 +238,8 @@ def audit_layout(fig, axes):
             "pdf_font_and_geometry_audit": "如需核验PDF字体，仅在临时目录内部导出并运行audit_pdf.py"}
 
 
-def finish_and_export(fig, axes, prefix, formats=("tiff",), source_files=(), raster_dpi=600, categorical_axes=()):
-    """导出前检查并返回内存中的QA记录，默认仅保存一张600 dpi TIFF。"""
+def finish_and_export(fig, axes, prefix, formats=("png", "tiff", "svg"), source_files=(), raster_dpi=600, categorical_axes=()):
+    """检查后同步导出同名PNG、600 dpi TIFF和SVG，并返回导出路径。"""
     prefix = Path(prefix)
     prefix.parent.mkdir(parents=True, exist_ok=True)
     if raster_dpi<600:
@@ -252,9 +252,13 @@ def finish_and_export(fig, axes, prefix, formats=("tiff",), source_files=(), ras
     report["raster_dpi"] = raster_dpi
     if report["status"]!="PASS":
         raise FigureStyleError("；".join(report["failures"]))
+    report["exports"] = {}
     for fmt in formats:
-        options = {"dpi": raster_dpi} if fmt in ("png", "tiff") else {}
+        # SVG中的矢量元素不依赖DPI，嵌入的栅格化部分使用相同分辨率。
+        options = {"dpi": raster_dpi} if fmt in ("png", "tiff", "svg") else {}
         if fmt=="tiff":
             options["pil_kwargs"] = {"compression": "tiff_lzw"}
-        fig.savefig(prefix.with_name(prefix.name+"."+fmt), bbox_inches=None, **options)
+        target = prefix.with_name(prefix.name+"."+fmt)
+        fig.savefig(target, bbox_inches=None, **options)
+        report["exports"][fmt] = str(target)
     return report
