@@ -1,4 +1,4 @@
 interface:
-  display_name: "个人科研绘图"
+  display_name: "科研绘图（自建）"
   short_description: "按统一尺寸与严格9pt制作科研图，独立色标并导出PNG、TIFF、SVG"
   default_prompt: "使用 $personal-scientific-figure，根据我的数据制作最终尺寸下全部文字严格9pt的科研图，各子图色标按自身数据设置，同步保留PNG、600dpi TIFF和SVG，并让Markdown直接引用生成的PNG。"
